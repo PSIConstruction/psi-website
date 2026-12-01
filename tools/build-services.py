@@ -368,7 +368,8 @@ FOOTER = """    <footer class="footer" id="contact">
           <p class="eyebrow">Contact</p>
           <a href="tel:5703388774">570-338-8<span class="tel-psi">PSI</span> (774)</a><br />
           <a href="mailto:info@psiconstructionpa.com">info@psiconstructionpa.com</a><br />
-          <a href="#quote">Get a Quote &rarr;</a>
+          <a href="#quote">Get a Quote &rarr;</a><br />
+          <a class="footer__legal" href="{R}privacy.html">Privacy policy</a>
         </div>
       
       </div>

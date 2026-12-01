@@ -4408,3 +4408,7 @@ section[id],
 .footer__col.footer__col--services > .eyebrow {
   padding-top: 4px;
 }
+
+/* Small privacy link under the footer contact details */
+.footer__col a.footer__legal { display: inline-block; margin-top: 14px; font-size: 12px; letter-spacing: .02em; opacity: .55; }
+.footer__col a.footer__legal:hover { opacity: .9; }
