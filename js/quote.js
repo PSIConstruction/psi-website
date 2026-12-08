@@ -294,7 +294,7 @@
         render();
       }),
     );
-    const submit = el("button", "btn", "Review & Send Request");
+    const submit = el("button", "btn", "Send Request");
     submit.type = "submit";
     controls.appendChild(submit);
     form.appendChild(controls);
@@ -380,6 +380,10 @@
         '</svg>' +
         '<h3 class="sent__title">Message delivered to PSI</h3>' +
         '<p class="sent__lead">Expect an answer within 24 hours, by ' + how + "." + when + '</p>' +
+        (state.intake.email
+          ? '<p class="sent__thanks">We also emailed a confirmation to <strong>' + escapeHtml(state.intake.email) +
+            '</strong>. If you don\'t see it in a few minutes, check your spam folder.</p>'
+          : "") +
         '<p class="sent__thanks">Thanks for the detail you put in — it means we can come back to you ' +
           'with real numbers rather than a guess. We appreciate the opportunity to quote your project.</p>' +
         (state.mediaMissed && state.mediaMissed.length
@@ -399,23 +403,19 @@
       (flow ? flow.title : state.gatewayChoice) +
       (state.intake.name ? " — " + state.intake.name : "");
 
+    // No review step: the request goes out as soon as the visitor presses Send Request.
     const done = el("div", "quote__done");
-    done.appendChild(el("h3", null, "Here's your request"));
+    done.appendChild(el("h3", null, "Sending your request…"));
     const p = el("p", "body-copy");
     p.style.margin = "0 auto 18px";
-    p.textContent =
-      "Review the summary below, then send it straight to us — no email app needed." +
-      (state.files.length
-        ? " Your " + state.files.length + " photo/video file(s) upload when you press Send."
-        : "");
+    p.textContent = state.files.length
+      ? "Uploading your " + state.files.length + " photo/video file(s) — keep this page open for a moment."
+      : "One moment.";
     done.appendChild(p);
     root.appendChild(done);
 
-    const pre = el("div", "quote__summary");
-    pre.textContent = summary;
-    root.appendChild(pre);
-
     const controls = el("div", "quote__controls");
+    controls.style.display = "none"; // only shown if sending fails
     controls.appendChild(
       backButton(() => {
         state.stage = "intake";
@@ -426,14 +426,7 @@
     const btns = el("div");
     btns.style.display = "flex";
     btns.style.gap = "10px";
-    const copyBtn = el("button", "btn btn--ghost", "Copy Summary");
-    copyBtn.type = "button";
-    copyBtn.addEventListener("click", () => {
-      navigator.clipboard.writeText(summary).then(() => {
-        copyBtn.textContent = "Copied ✓";
-      });
-    });
-    const send = el("button", "btn", "Send to PSI");
+    const send = el("button", "btn", "Try again");
     send.type = "button";
 
     const status = el("p", "quote__status");
@@ -451,7 +444,10 @@
       status.innerHTML =
         "We could not reach the server. " +
         '<a href="' + href + '">Open this in your email app</a> ' +
-        "or call us on 570-338-8774 — your summary is above, and Copy Summary puts it on your clipboard.";
+        "or call us on 570-338-8774.";
+      done.querySelector("h3").textContent = "We couldn't send that";
+      p.textContent = "Nothing you typed is lost. Press Try again, or use one of the options below.";
+      controls.style.display = "";
     }
 
     send.addEventListener("click", async () => {
@@ -533,15 +529,16 @@
         showConfirmation();
       } catch (err) {
         send.disabled = false;
-        send.textContent = "Send to PSI";
+        send.textContent = "Try again";
         mailtoFallback();
       }
     }
 
-    btns.append(copyBtn, send);
+    btns.append(send);
     controls.appendChild(btns);
     root.appendChild(controls);
     root.appendChild(status);
+    send.click(); // send straight away
   }
 
   // ---------------- Photo / video upload ----------------
