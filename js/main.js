@@ -170,10 +170,9 @@
     toggle.setAttribute("aria-expanded", String(open));
     toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
     if (scrim) scrim.hidden = !open;
-    // The page used to be frozen while the menu was up, which made sense when
-    // the menu was a full-screen panel. The dropdown covers a corner, so the
-    // page stays live underneath; the scrim is only there to catch the tap
-    // that dismisses it.
+    // The menu is a full-height drawer over a dimmed page, so the page holds
+    // still underneath it until it is dismissed.
+    document.body.classList.toggle("nav-locked", open && phone.matches);
     if (open) {
       const first = panel.querySelector("a");
       if (first) first.focus({ preventScroll: true });

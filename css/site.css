@@ -4412,3 +4412,130 @@ section[id],
 /* Small privacy link under the footer contact details */
 .footer__col a.footer__legal { display: inline-block; margin-top: 14px; font-size: 12px; letter-spacing: .02em; opacity: .55; }
 .footer__col a.footer__legal:hover { opacity: .9; }
+
+
+/* ---------------- Phone menu: a drawer, not a card ----------------
+   Replaces the frosted dropdown below. A full-height panel slides in from
+   the right on the brand navy, the page dims behind it, the links are a
+   clean list with hairline dividers, and the number and the quote button
+   sit at the foot. Nothing here touches desktop. */
+@media (max-width: 760px) {
+  body.nav-locked {
+    overflow: hidden;
+  }
+  .nav__links {
+    position: fixed;
+    inset: 0 0 0 auto;
+    width: min(84vw, 360px);
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    padding: 88px 24px 28px;
+    border: 0;
+    border-radius: 0;
+    background: var(--navy);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    color: #fff;
+    box-shadow: -24px 0 60px rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    opacity: 1;
+    visibility: hidden;
+    transform: translateX(100%);
+    transform-origin: right center;
+    transition:
+      transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1),
+      visibility 0s linear 0.34s;
+  }
+  .nav--open .nav__links {
+    transform: none;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  .nav__links a {
+    min-height: 56px;
+    padding: 0;
+    font-family: var(--font-display);
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #fff;
+    border-radius: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .nav__links a:active {
+    background: none;
+    color: #ff5a5a;
+  }
+  .nav__links a[href^="tel:"] {
+    margin-top: auto;
+    min-height: 48px;
+    font-family: var(--font-sans);
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: rgba(255, 255, 255, 0.85);
+    border-bottom: 0;
+  }
+  .nav__links a[href^="tel:"] .tel-psi {
+    color: #ff5a5a;
+  }
+  .nav__links .nav__cta {
+    margin-top: 6px;
+    min-height: 52px;
+    font-size: 13px;
+    border-radius: 6px;
+  }
+  /* the page dims and holds still behind the drawer */
+  .nav__scrim {
+    background: rgba(8, 10, 14, 0.55);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+  /* while the drawer is open the bar's ground is the dimmed page and the
+     drawer's navy, so the bar goes clear and its controls white, whatever
+     the scroll position */
+  .nav--open {
+    background: transparent;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .nav--open .nav__brand,
+  .nav--open .nav__call,
+  .nav--open .nav__toggle {
+    color: #fff;
+  }
+  .nav--open .nav__call {
+    background: rgba(255, 255, 255, 0.12);
+  }
+  .nav--open .nav__logo--onhero {
+    opacity: 1;
+  }
+  .nav--open .nav__logo--onsolid {
+    opacity: 0;
+  }
+  /* a lighter mark: thinner bars, a touch narrower */
+  .nav__bars {
+    width: 20px;
+  }
+  .nav__bars i {
+    height: 1.5px;
+  }
+  .nav__bars i + i {
+    margin-top: 6px;
+  }
+  .nav--open .nav__bars i:nth-child(1) {
+    transform: translateY(7.5px) rotate(45deg);
+  }
+  .nav--open .nav__bars i:nth-child(3) {
+    transform: translateY(-7.5px) rotate(-45deg);
+  }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .nav__links {
+    transition: none;
+  }
+}
