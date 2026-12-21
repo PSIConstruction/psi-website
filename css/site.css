@@ -4443,14 +4443,18 @@ section[id],
     gap: 0;
     opacity: 1;
     visibility: hidden;
-    transform: translateX(100%);
-    transform-origin: right center;
+    /* Closed, the drawer sits in place but is wiped away with clip-path.
+       Moving it off the right edge (translateX) left a box past the
+       screen, and phones then let the page be pinch-zoomed out to half
+       size to show it. */
+    transform: none;
+    clip-path: inset(0 0 0 100%);
     transition:
-      transform 0.34s cubic-bezier(0.2, 0.8, 0.2, 1),
+      clip-path 0.34s cubic-bezier(0.2, 0.8, 0.2, 1),
       visibility 0s linear 0.34s;
   }
   .nav--open .nav__links {
-    transform: none;
+    clip-path: inset(0 0 0 0);
     visibility: visible;
     transition-delay: 0s;
   }
@@ -4481,6 +4485,8 @@ section[id],
   }
   .nav__links a[href^="tel:"] .tel-psi {
     color: #ff5a5a;
+    /* the link is a flex row, which drops the space before "(774)" */
+    margin-right: 0.3em;
   }
   .nav__links .nav__cta {
     margin-top: 6px;
@@ -4538,4 +4544,29 @@ section[id],
   .nav__links {
     transition: none;
   }
+}
+
+
+/* ---------------- Phones: the browser bar that hides on scroll ----------------
+   Screen-tall panels were sized to the screen with the address bar showing
+   (svh). When the bar slides away the screen grows, and the strip below the
+   panel showed the section's background as a bar. Pinned panels now fill
+   the tallest screen (lvh) and their copy keeps clear of the bar. Browsers
+   without lvh ignore these rules and keep the old sizes. */
+.hero__viewport {
+  height: 100lvh;
+}
+.hero__overlay {
+  padding-bottom: calc(clamp(24px, 5vw, 72px) + (100lvh - 100svh));
+}
+@media (max-width: 760px) {
+  .hero__overlay {
+    padding-bottom: calc(clamp(28px, 8vh, 64px) + (100lvh - 100svh));
+  }
+}
+
+/* Nothing on a page should ever be wider than the screen. */
+html,
+body {
+  overflow-x: clip;
 }

@@ -384,6 +384,9 @@
   --travel: 0.6;               /* screens of scroll beyond the stage */
   --stage-h: calc(100vh - var(--nav-h));
   --stage-h: calc(100svh - var(--nav-h));
+  /* fill the screen even once the phone's address bar has slid away;
+     the copy below keeps clear of the bar while it shows */
+  --stage-h: calc(100lvh - var(--nav-h));
   display: block;
   /* the base hero clips; a clipping ancestor stops the stage sticking */
   overflow: visible;
@@ -419,6 +422,7 @@
   opacity: calc(0.1 + var(--pan) * 0.9);
 }
 .svc-hero--reveal .svc-hero__body {
+  padding-bottom: calc(clamp(36px, 6vh, 64px) + (100lvh - 100svh));
   --in: clamp(0, (var(--pan) - 0.4) / 0.45, 1);
   opacity: var(--in);
   transform: translateY(calc((1 - var(--in)) * 48px));
