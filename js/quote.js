@@ -342,7 +342,7 @@
         }
         if (f.type === "consent") {
           const box = document.getElementById("qf_updates");
-          state.intake.updates = box && box.checked ? "Yes — OK to send updates" : "";
+          state.intake.updates = box && box.checked ? "Yes — OK to email updates" : "";
           return;
         }
         const input = document.getElementById("qf_" + f.key);
@@ -382,7 +382,7 @@
       address: "Project address",
       bestTime: "Best time to reach",
       heard: "How they heard about PSI",
-      updates: "Updates by email/text",
+      updates: "Email updates",
       notes: "Notes",
     };
     Object.keys(labels).forEach((k) => {
@@ -743,8 +743,8 @@
     const box = document.createElement("input");
     box.type = "checkbox";
     box.id = "qf_updates";
-    l.append(box, document.createTextNode(
-      " Keep me posted — PSI may email or text me occasional updates and offers. Unsubscribe anytime; reply STOP to texts."));
+    box.checked = true;
+    l.append(box, document.createTextNode(" Email me occasional PSI updates. Unsubscribe anytime."));
     return l;
   }
 
