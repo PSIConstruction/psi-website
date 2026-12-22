@@ -4570,3 +4570,40 @@ html,
 body {
   overflow-x: clip;
 }
+
+/* ---------------- Quote form: address lookup + contact checks ---------------- */
+.addr { position: relative; }
+.addr__list {
+  position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30;
+  margin: 0; padding: 4px 0; list-style: none;
+  background: #fff; border: 1px solid var(--hairline); border-radius: 6px;
+  box-shadow: 0 10px 28px rgba(16, 18, 20, 0.14);
+  max-height: 290px; overflow-y: auto;
+}
+.addr__opt { padding: 11px 14px; font-size: 15px; line-height: 1.35; cursor: pointer; }
+.addr__opt:hover, .addr__opt.is-active { background: var(--paper); color: var(--navy); }
+.addr__note { padding: 10px 14px; font-size: 14px; color: var(--muted); }
+.addr__chosen {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  padding: 11px 12px; border: 1px solid var(--navy); border-radius: 4px; background: #fff;
+}
+.addr__chosen-text { font-size: 15px; color: var(--navy); font-weight: 600; overflow-wrap: anywhere; }
+.addr__manual-link {
+  background: none; border: 0; padding: 0; margin-top: 8px; font: inherit; font-size: 14px;
+  color: var(--navy); text-decoration: underline; cursor: pointer; text-align: left;
+}
+.addr__chosen .addr__manual-link { margin-top: 0; }
+.addr__manual { display: flex; flex-direction: column; gap: 8px; }
+.addr__manual[hidden], .addr__chosen[hidden], .addr__list[hidden], .addr input[hidden], .addr__manual-link[hidden] { display: none; }
+.addr__row { display: flex; gap: 8px; }
+.addr__row input:first-child { flex: 1 1 auto; min-width: 0; }
+.addr__row input:last-child { flex: 0 0 96px; }
+.addr__lot, .quote__consent {
+  display: flex !important; align-items: flex-start; gap: 10px;
+  font-size: 14px !important; letter-spacing: 0 !important; text-transform: none !important;
+  color: var(--ink) !important; line-height: 1.45; cursor: pointer; margin: 0 !important;
+}
+.addr__lot input, .quote__consent input { width: 18px; height: 18px; margin-top: 1px; flex: 0 0 auto; accent-color: var(--navy); }
+.quote__hint { margin: 6px 0 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.quote__hint.is-warn { color: #a33a00; }
+.quote__field input[aria-invalid="true"] { border-color: #c2410c; }

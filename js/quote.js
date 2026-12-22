@@ -30,6 +30,10 @@
     maxBytes: 50 * 1024 * 1024, // storage plan's per-file ceiling
   };
 
+  // PSI Command (the office app) checks addresses and emails for this form
+  // and keeps every lead on the Contacts list.
+  const APP = window.PSI_APP_URL || "https://app.psiconstructionpa.com";
+
   const DATA = window.PSI_QUOTE;
   const root = document.getElementById("quoteApp");
   if (!root || !DATA) return;
@@ -276,7 +280,22 @@
       }
       input.id = "qf_" + f.key;
       if (f.required) input.required = true;
+      if (f.autocomplete) input.setAttribute("autocomplete", f.autocomplete);
+      if (f.type === "address") {
+        label.setAttribute("for", "qf_address_search");
+        field.appendChild(addressField());
+        form.appendChild(field);
+        return;
+      }
+      if (f.type === "consent") {
+        field.innerHTML = "";
+        field.appendChild(consentField());
+        form.appendChild(field);
+        return;
+      }
       field.appendChild(input);
+      if (f.type === "email") wireEmail(input, field);
+      if (f.type === "tel") wirePhone(input, field);
       form.appendChild(field);
     });
 
@@ -299,9 +318,33 @@
     controls.appendChild(submit);
     form.appendChild(controls);
 
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (form.dataset.checking) return;
+      form.dataset.checking = "1";
+      submit.disabled = true;
+      const was = submit.textContent;
+      submit.textContent = "Checking…";
+      const problem = await validateContact();
+      delete form.dataset.checking;
+      submit.disabled = false;
+      submit.textContent = was;
+      if (problem) {
+        problem.focus();
+        problem.scrollIntoView({ block: "center", behavior: "smooth" });
+        return;
+      }
       DATA.intake.forEach((f) => {
+        if (f.type === "address") {
+          state.intake.address = addr.label();
+          state.intake.zip = addr.zip();
+          return;
+        }
+        if (f.type === "consent") {
+          const box = document.getElementById("qf_updates");
+          state.intake.updates = box && box.checked ? "Yes — OK to send updates" : "";
+          return;
+        }
         const input = document.getElementById("qf_" + f.key);
         if (!input) return;
         if (f.type === "file") {
@@ -339,6 +382,7 @@
       address: "Project address",
       bestTime: "Best time to reach",
       heard: "How they heard about PSI",
+      updates: "Updates by email/text",
       notes: "Notes",
     };
     Object.keys(labels).forEach((k) => {
@@ -523,6 +567,7 @@
         // Google Ads conversion and write a Lead_Log row carrying the GCLID.
         // Both are best-effort and cannot affect the delivery above.
         try { if (window.PSI_fireConversion) window.PSI_fireConversion(); } catch (e) {}
+        saveLead(flow ? flow.title : state.gatewayChoice);
         try { if (window.PSI_submitLead) window.PSI_submitLead(message, subject); } catch (e) {}
         track("quote_submit", { flow: state.flowKey || "none", steps_completed: furthestStep });
 
@@ -539,6 +584,331 @@
     root.appendChild(controls);
     root.appendChild(status);
     send.click(); // send straight away
+  }
+
+  // ---------------- Contact checks: address, email, phone ----------------
+  // The address must be a real, specific street address: picked from the
+  // lookup (official US Census records + OpenStreetMap), or — for a new lot or
+  // a house the lookup doesn't know — typed in full with a 5-digit ZIP.
+  const addr = {
+    picked: null,      // {label, street, city, state, zip}
+    manual: false,
+    label() {
+      if (this.picked && !this.manual) return this.picked.label;
+      const v = (id) => (document.getElementById(id) || {}).value || "";
+      const street = v("qf_addr_street").trim();
+      const lot = (document.getElementById("qf_addr_lot") || {}).checked;
+      return (street || (lot ? "Lot — no house number yet" : "")) + ", " + v("qf_addr_city").trim() +
+        ", PA " + v("qf_addr_zip").trim() + (lot && street ? " (new lot, no number yet)" : "");
+    },
+    zip() {
+      if (this.picked && !this.manual) return this.picked.zip;
+      return ((document.getElementById("qf_addr_zip") || {}).value || "").trim();
+    },
+  };
+
+  function hint(field, text, kind) {
+    let h = field.querySelector(".quote__hint");
+    if (!text) { if (h) h.remove(); return; }
+    if (!h) { h = el("p", "quote__hint"); field.appendChild(h); }
+    h.className = "quote__hint" + (kind ? " is-" + kind : "");
+    h.textContent = "";
+    if (typeof text === "string") h.textContent = text; else h.appendChild(text);
+  }
+
+  function addressField() {
+    addr.picked = null; addr.manual = false;
+    const wrap = el("div", "addr");
+    const search = document.createElement("input");
+    search.type = "text";
+    search.id = "qf_address_search";
+    search.placeholder = "Start typing — e.g. 36 Hill St, Nanticoke";
+    search.setAttribute("autocomplete", "off");
+    search.setAttribute("autocapitalize", "words");
+    search.setAttribute("role", "combobox");
+    search.setAttribute("aria-autocomplete", "list");
+    search.setAttribute("aria-expanded", "false");
+    search.setAttribute("aria-controls", "qf_address_list");
+    const list = el("ul", "addr__list");
+    list.id = "qf_address_list";
+    list.setAttribute("role", "listbox");
+    list.hidden = true;
+    const chosen = el("div", "addr__chosen");
+    chosen.hidden = true;
+    const manualLink = el("button", "addr__manual-link", "Can't find your address? Enter it yourself");
+    manualLink.type = "button";
+    const manual = el("div", "addr__manual");
+    manual.hidden = true;
+    manual.innerHTML =
+      '<input type="text" id="qf_addr_street" placeholder="Street address (e.g. 36 Hill St)" autocomplete="address-line1">' +
+      '<label class="addr__lot"><input type="checkbox" id="qf_addr_lot"> New lot — no house number yet</label>' +
+      '<div class="addr__row"><input type="text" id="qf_addr_city" placeholder="City / town" autocomplete="address-level2">' +
+      '<input type="text" id="qf_addr_zip" placeholder="ZIP" inputmode="numeric" maxlength="5" autocomplete="postal-code"></div>' +
+      '<button type="button" class="addr__manual-link">← Search for it instead</button>';
+    wrap.append(search, list, chosen, manualLink, manual);
+
+    let timer = 0, seq = 0, items = [], active = -1;
+    function close() { list.hidden = true; search.setAttribute("aria-expanded", "false"); active = -1; }
+    function show(results, note) {
+      list.innerHTML = "";
+      items = results;
+      results.forEach((r, i) => {
+        const li = el("li", "addr__opt", r.label);
+        li.id = "qf_addr_opt_" + i;
+        li.setAttribute("role", "option");
+        li.addEventListener("mousedown", (e) => { e.preventDefault(); pick(r); });
+        list.appendChild(li);
+      });
+      if (note) list.appendChild(el("li", "addr__note", note));
+      list.hidden = !results.length && !note;
+      search.setAttribute("aria-expanded", String(!list.hidden));
+    }
+    function pick(r) {
+      addr.picked = r;
+      close();
+      search.hidden = true;
+      manualLink.hidden = true;
+      chosen.hidden = false;
+      chosen.innerHTML = "";
+      const t = el("span", "addr__chosen-text", "✓ " + r.label);
+      const change = el("button", "addr__manual-link", "Change");
+      change.type = "button";
+      change.addEventListener("click", () => {
+        addr.picked = null;
+        chosen.hidden = true;
+        search.hidden = false;
+        manualLink.hidden = false;
+        search.focus();
+      });
+      chosen.append(t, change);
+      hint(wrap.parentNode, "");
+    }
+    search.addEventListener("input", () => {
+      addr.picked = null;
+      clearTimeout(timer);
+      const q = search.value.trim();
+      if (q.length < 4) { close(); return; }
+      timer = setTimeout(async () => {
+        const my = ++seq;
+        show([], "Looking up…");
+        try {
+          const res = await fetch(APP + "/api/public/address?q=" + encodeURIComponent(q));
+          const data = await res.json();
+          if (my !== seq) return;
+          const results = data.results || [];
+          show(results, results.length ? null
+            : /^\d/.test(q) ? "No match yet — keep typing the street and town, or enter it yourself below."
+            : "Start with the house number (e.g. 36 Hill St).");
+        } catch (e) {
+          if (my !== seq) return;
+          close();
+          setManual(true); // lookup unavailable: never block a customer over it
+        }
+      }, 280);
+    });
+    search.addEventListener("keydown", (e) => {
+      const opts = list.querySelectorAll(".addr__opt");
+      if (list.hidden || !opts.length) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        active = (active + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
+        opts.forEach((o, i) => o.classList.toggle("is-active", i === active));
+        search.setAttribute("aria-activedescendant", opts[active].id);
+      } else if (e.key === "Enter" && active >= 0) {
+        e.preventDefault();
+        pick(items[active]);
+      } else if (e.key === "Escape") close();
+    });
+    search.addEventListener("blur", () => setTimeout(close, 150));
+    function setManual(on) {
+      addr.manual = on;
+      manual.hidden = !on;
+      search.hidden = on;
+      manualLink.hidden = on;
+      chosen.hidden = true;
+      addr.picked = null;
+      close();
+      if (on) {
+        const st = document.getElementById("qf_addr_street");
+        if (st && !st.value && /^\d/.test(search.value)) st.value = search.value.split(",")[0].trim();
+      }
+    }
+    manualLink.addEventListener("click", () => { setManual(true); document.getElementById("qf_addr_street").focus(); });
+    manual.querySelector(".addr__manual-link").addEventListener("click", () => { setManual(false); search.focus(); });
+    return wrap;
+  }
+
+  function consentField() {
+    const l = el("label", "quote__consent");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.id = "qf_updates";
+    l.append(box, document.createTextNode(
+      " Keep me posted — PSI may email or text me occasional updates and offers. Unsubscribe anytime; reply STOP to texts."));
+    return l;
+  }
+
+  // Common slips in the part after the @.
+  const DOMAIN_FIX = {
+    "gmial.com": "gmail.com", "gamil.com": "gmail.com", "gmai.com": "gmail.com", "gmail.co": "gmail.com",
+    "gmail.con": "gmail.com", "gmal.com": "gmail.com", "gmaill.com": "gmail.com", "gnail.com": "gmail.com",
+    "gmail.cm": "gmail.com", "gmail.om": "gmail.com", "gmailcom": "gmail.com", "gmail.comm": "gmail.com",
+    "yaho.com": "yahoo.com", "yahooo.com": "yahoo.com", "yahoo.co": "yahoo.com", "yahoo.con": "yahoo.com", "yhoo.com": "yahoo.com",
+    "hotmal.com": "hotmail.com", "hotmial.com": "hotmail.com", "hotmail.co": "hotmail.com", "hotmail.con": "hotmail.com",
+    "outlok.com": "outlook.com", "outlook.co": "outlook.com", "outlook.con": "outlook.com",
+    "aol.co": "aol.com", "aol.con": "aol.com", "icloud.co": "icloud.com", "icloud.con": "icloud.com", "iclod.com": "icloud.com",
+    "comcast.com": "comcast.net", "verizon.com": "verizon.net", "ptd.com": "ptd.net", "epix.com": "epix.net",
+  };
+  const emailState = {}; // value → {ok, reason}
+  const COMMON = ["gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "aol.com", "icloud.com", "live.com",
+    "msn.com", "comcast.net", "verizon.net", "ptd.net", "epix.net", "att.net", "protonmail.com"];
+  const REAL = ["ymail.com", "me.com", "mac.com", "mail.com", "gmx.com", "zoho.com", "yahoo.co.uk", "live.ca"];
+  function dist(a, b) {
+    const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]);
+    for (let j = 1; j <= n; j++) d[0][j] = j;
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++)
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
+        i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1] ? d[i - 2][j - 2] + 1 : Infinity);
+    return d[m][n];
+  }
+  // One or two letters off a big provider ("gmial.co", "yahooo.com") → suggest it.
+  function nearDomain(domain) {
+    if (COMMON.includes(domain) || REAL.includes(domain)) return null;
+    let best = null, bestD = 3;
+    COMMON.forEach((c) => { const dd = dist(domain, c); if (dd < bestD) { bestD = dd; best = c; } });
+    return bestD <= 2 ? best : null;
+  }
+
+  async function checkEmail(value) {
+    const v = value.trim().toLowerCase();
+    if (emailState[v]) return emailState[v];
+    if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(v)) return (emailState[v] = { ok: false, reason: "format" });
+    const domain = v.split("@")[1];
+    const near = DOMAIN_FIX[domain] || nearDomain(domain);
+    if (near) return (emailState[v] = { ok: false, reason: "typo", soft: true, fix: v.split("@")[0] + "@" + near });
+    try {
+      const res = await fetch(APP + "/api/public/email-check?e=" + encodeURIComponent(v));
+      const data = await res.json();
+      return (emailState[v] = data.ok ? { ok: true } : { ok: false, reason: data.reason || "domain" });
+    } catch (e) {
+      return { ok: true }; // check unavailable — don't block
+    }
+  }
+
+  function showEmailResult(input, field, r) {
+    if (r.ok) { hint(field, ""); input.removeAttribute("aria-invalid"); return; }
+    input.setAttribute("aria-invalid", "true");
+    if (r.reason === "typo") {
+      const span = el("span", null, "Did you mean ");
+      const fix = el("button", "addr__manual-link", r.fix);
+      fix.type = "button";
+      fix.addEventListener("click", () => { input.value = r.fix; showEmailResult(input, field, { ok: true }); });
+      span.append(fix, document.createTextNode("? Tap to fix it" + (r.soft ? " — or press Send again if yours is right." : ".")));
+      hint(field, span, "warn");
+    } else if (r.reason === "format") {
+      hint(field, "That doesn't look like a full email address (name@example.com).", "warn");
+    } else {
+      hint(field, "That email's domain (after the @) doesn't receive mail — please double-check it.", "warn");
+    }
+  }
+
+  function wireEmail(input, field) {
+    input.setAttribute("autocomplete", "email");
+    input.setAttribute("inputmode", "email");
+    input.setAttribute("autocapitalize", "off");
+    input.setAttribute("spellcheck", "false");
+    input.addEventListener("blur", async () => {
+      if (!input.value.trim()) return;
+      showEmailResult(input, field, await checkEmail(input.value));
+    });
+    input.addEventListener("input", () => { hint(field, ""); input.removeAttribute("aria-invalid"); });
+  }
+
+  function phoneDigits(v) {
+    let d = v.replace(/\D/g, "");
+    if (d.length === 11 && d[0] === "1") d = d.slice(1);
+    return d;
+  }
+  function wirePhone(input, field) {
+    input.setAttribute("autocomplete", "tel");
+    input.setAttribute("inputmode", "tel");
+    input.addEventListener("blur", () => {
+      const d = phoneDigits(input.value);
+      if (d.length === 10) {
+        input.value = "(" + d.slice(0, 3) + ") " + d.slice(3, 6) + "-" + d.slice(6);
+        hint(field, "");
+      } else if (input.value.trim()) {
+        hint(field, "Please enter a 10-digit phone number.", "warn");
+      }
+    });
+    input.addEventListener("input", () => hint(field, ""));
+  }
+
+  // Returns the element to fix, or null when everything checks out.
+  async function validateContact() {
+    const name = document.getElementById("qf_name");
+    if (name && !name.value.trim()) return name;
+
+    const email = document.getElementById("qf_email");
+    if (email) {
+      const r = await checkEmail(email.value);
+      if (!r.ok && r.soft && r.warned) {
+        // They saw "did you mean…" and kept it — their call (e.g. a real small domain).
+      } else {
+        showEmailResult(email, email.parentNode, r);
+        if (!r.ok) { r.warned = true; return email; }
+      }
+    }
+
+    const phone = document.getElementById("qf_phone");
+    if (phone && phoneDigits(phone.value).length !== 10) {
+      hint(phone.parentNode, "Please enter a 10-digit phone number.", "warn");
+      return phone;
+    }
+
+    const search = document.getElementById("qf_address_search");
+    if (search) {
+      const field = search.closest(".quote__field");
+      if (addr.manual) {
+        const st = document.getElementById("qf_addr_street");
+        const lot = document.getElementById("qf_addr_lot").checked;
+        const city = document.getElementById("qf_addr_city");
+        const zip = document.getElementById("qf_addr_zip");
+        if (!lot && !/^\d+\S*\s+\S+/.test(st.value.trim())) {
+          hint(field, "Please enter the house number and street (or tick “New lot”).", "warn");
+          return st;
+        }
+        if (lot && !st.value.trim() && !city.value.trim()) { hint(field, "Please tell us the road and town of the lot.", "warn"); return st; }
+        if (!city.value.trim()) { hint(field, "Please enter the city or town.", "warn"); return city; }
+        if (!/^\d{5}$/.test(zip.value.trim())) { hint(field, "Please enter the 5-digit ZIP code.", "warn"); return zip; }
+        hint(field, "");
+      } else if (!addr.picked) {
+        hint(field, "Please pick your address from the list as you type — or tap “Enter it yourself”.", "warn");
+        return search;
+      }
+    }
+    return null;
+  }
+
+  // Every request lands on PSI's Contacts list (best-effort; never blocks).
+  function saveLead(project) {
+    try {
+      fetch(APP + "/api/public/lead", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        keepalive: true,
+        body: JSON.stringify({
+          name: state.intake.name || "",
+          email: state.intake.email || "",
+          phone: state.intake.phone || "",
+          address: state.intake.address || "",
+          zip: state.intake.zip || "",
+          project: project || "",
+          updates: !!state.intake.updates,
+          botcheck: "",
+        }),
+      }).catch(() => {});
+    } catch (e) {}
   }
 
   // ---------------- Photo / video upload ----------------

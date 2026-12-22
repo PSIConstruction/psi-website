@@ -1581,7 +1581,7 @@ window.PSI_QUOTE = {
   },
 
   intake: [
-    { key: "name", label: "Full name", type: "text", required: true },
+    { key: "name", label: "Full name", type: "text", required: true, autocomplete: "name" },
     { key: "email", label: "Email address", type: "email", required: true },
     { key: "phone", label: "Phone number", type: "tel", required: true },
     {
@@ -1592,8 +1592,8 @@ window.PSI_QUOTE = {
     },
     {
       key: "address",
-      label: "Project address (street, city, ZIP)",
-      type: "text",
+      label: "Project address",
+      type: "address",
       required: true,
     },
     {
@@ -1619,6 +1619,11 @@ window.PSI_QUOTE = {
       key: "notes",
       label: "Anything else we should know about your project?",
       type: "textarea",
+    },
+    {
+      key: "updates",
+      label: "",
+      type: "consent",
     },
     {
       key: "photos",
